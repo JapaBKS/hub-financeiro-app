@@ -1,6 +1,5 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
-import { brl } from '../../lib/format';
 import { hojeISO } from '../../lib/dominio/datas';
 import CalculadoraAporte from '../meta/calculadora-aporte';
 import AInvestir from './a-investir-client';
@@ -15,19 +14,27 @@ export default function PassosInvestir({ faturasSal, saldos, itens, municao, res
   const [digitado, setDigitado] = useState(salvo);
   // munição = outras classes fora do rateio (que não são editadas aqui) + o que está no passo 2
   const disponivel = Math.max(0, municao - salvo + digitado);
-  // "já mandei para a reserva este mês": tira a reserva da divisão até o mês acabar. Fica guardado
-  // neste aparelho com o mês (AAAA-MM); no mês seguinte volta sozinha.
+  // "pular este mês": tira um ativo (ou a reserva) da divisão até o mês acabar — ex.: já mandou a
+  // parte do mês para a reserva, ou não quer comprar aquele ativo agora. O valor vai para os outros.
+  // Fica guardado neste aparelho com o mês (AAAA-MM); no mês seguinte todos voltam.
   const mesAtual = hojeISO().slice(0, 7);
-  const [reservaPausada, setReservaPausada] = useState(false);
+  const [pulados, setPulados] = useState([]);
   useEffect(() => {
-    try { setReservaPausada(localStorage.getItem('reserva-pausada') === mesAtual); } catch { /* sem armazenamento: fica ativa */ }
+    try {
+      const g = JSON.parse(localStorage.getItem('investir-pulados') || 'null');
+      setPulados(g && g.mes === mesAtual ? g.tickers : []);
+    } catch { /* sem armazenamento: nada pulado */ }
   }, [mesAtual]);
-  function pausarReserva(pausar) {
-    setReservaPausada(pausar);
-    try { pausar ? localStorage.setItem('reserva-pausada', mesAtual) : localStorage.removeItem('reserva-pausada'); } catch { /* ok */ }
+  function salvarPulados(lista) {
+    setPulados(lista);
+    try { localStorage.setItem('investir-pulados', JSON.stringify({ mes: mesAtual, tickers: lista })); } catch { /* ok */ }
   }
-  const reservaAtiva = reservaPausada ? null : reserva;
-  const { comprar, reduzir, reservaAporte, sobra, novasN } = useMemo(() => montarCompras(itens, disponivel, reservaAtiva), [itens, disponivel, reservaAtiva]);
+  const pular = (t) => salvarPulados([...new Set([...pulados, t])]);
+  const voltar = (t) => salvarPulados(pulados.filter((x) => x !== t));
+  const reservaAtiva = reserva && !pulados.includes(reserva.nome) ? reserva : null;
+  const itensAtivos = useMemo(() => itens.map((i) => (pulados.includes(i.ticker) && i.acao === 'comprar' ? { ...i, acao: 'pulado' } : i)), [itens, pulados]);
+  const puladosVisiveis = pulados.filter((t) => (reserva && t === reserva.nome) || itens.some((i) => i.ticker === t && i.acao === 'comprar'));
+  const { comprar, reduzir, reservaAporte, sobra, novasN } = useMemo(() => montarCompras(itensAtivos, disponivel, reservaAtiva), [itensAtivos, disponivel, reservaAtiva]);
 
   return (
     <>
@@ -41,19 +48,11 @@ export default function PassosInvestir({ faturasSal, saldos, itens, municao, res
       </section>
 
       <div className="inv-passo"><span>3</span>O que comprar</div>
-      {reserva && reserva.falta > 0 && (
-        <div className={`inv-reserva${reservaPausada ? ' pausada' : ''}`}>
-          {reservaPausada ? (
-            <>
-              <span>Reserva pausada neste mês: o valor vai todo para os ativos (faltam {brl(reserva.falta)} para o alvo).</span>
-              <button type="button" onClick={() => pausarReserva(false)}>voltar a incluir</button>
-            </>
-          ) : (
-            <>
-              <span>A reserva entra na divisão (faltam {brl(reserva.falta)} para o alvo).</span>
-              <button type="button" onClick={() => pausarReserva(true)}>já mandei este mês</button>
-            </>
-          )}
+      {puladosVisiveis.length > 0 && (
+        <div className="inv-reserva pausada">
+          <span>Fora da divisão neste mês: {puladosVisiveis.map((t, k) => (
+            <span key={t}>{k > 0 ? ', ' : ''}<b>{t}</b> <button type="button" onClick={() => voltar(t)}>voltar</button></span>
+          ))}</span>
         </div>
       )}
       <RecomendacoesLista
@@ -67,6 +66,7 @@ export default function PassosInvestir({ faturasSal, saldos, itens, municao, res
         tol={tol}
         assets={assets}
         classes={classes}
+        onPular={pular}
       />
     </>
   );
