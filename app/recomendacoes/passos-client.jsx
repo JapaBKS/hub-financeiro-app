@@ -1,5 +1,7 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { brl } from '../../lib/format';
+import { hojeISO } from '../../lib/dominio/datas';
 import CalculadoraAporte from '../meta/calculadora-aporte';
 import AInvestir from './a-investir-client';
 import RecomendacoesLista from './lista-client';
@@ -13,7 +15,19 @@ export default function PassosInvestir({ faturasSal, saldos, itens, municao, res
   const [digitado, setDigitado] = useState(salvo);
   // munição = outras classes fora do rateio (que não são editadas aqui) + o que está no passo 2
   const disponivel = Math.max(0, municao - salvo + digitado);
-  const { comprar, reduzir, reservaAporte, sobra, novasN } = useMemo(() => montarCompras(itens, disponivel, reserva), [itens, disponivel, reserva]);
+  // "já mandei para a reserva este mês": tira a reserva da divisão até o mês acabar. Fica guardado
+  // neste aparelho com o mês (AAAA-MM); no mês seguinte volta sozinha.
+  const mesAtual = hojeISO().slice(0, 7);
+  const [reservaPausada, setReservaPausada] = useState(false);
+  useEffect(() => {
+    try { setReservaPausada(localStorage.getItem('reserva-pausada') === mesAtual); } catch { /* sem armazenamento: fica ativa */ }
+  }, [mesAtual]);
+  function pausarReserva(pausar) {
+    setReservaPausada(pausar);
+    try { pausar ? localStorage.setItem('reserva-pausada', mesAtual) : localStorage.removeItem('reserva-pausada'); } catch { /* ok */ }
+  }
+  const reservaAtiva = reservaPausada ? null : reserva;
+  const { comprar, reduzir, reservaAporte, sobra, novasN } = useMemo(() => montarCompras(itens, disponivel, reservaAtiva), [itens, disponivel, reservaAtiva]);
 
   return (
     <>
@@ -27,6 +41,21 @@ export default function PassosInvestir({ faturasSal, saldos, itens, municao, res
       </section>
 
       <div className="inv-passo"><span>3</span>O que comprar</div>
+      {reserva && reserva.falta > 0 && (
+        <div className={`inv-reserva${reservaPausada ? ' pausada' : ''}`}>
+          {reservaPausada ? (
+            <>
+              <span>Reserva pausada neste mês: o valor vai todo para os ativos (faltam {brl(reserva.falta)} para o alvo).</span>
+              <button type="button" onClick={() => pausarReserva(false)}>voltar a incluir</button>
+            </>
+          ) : (
+            <>
+              <span>A reserva entra na divisão (faltam {brl(reserva.falta)} para o alvo).</span>
+              <button type="button" onClick={() => pausarReserva(true)}>já mandei este mês</button>
+            </>
+          )}
+        </div>
+      )}
       <RecomendacoesLista
         comprar={comprar}
         reduzir={reduzir}
