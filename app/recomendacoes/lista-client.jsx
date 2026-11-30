@@ -5,7 +5,7 @@ import FormNegociacao from '../negociacoes/form-client';
 import PrecoManual from '../preco-manual-client';
 import { segmento } from '../../lib/dominio/segmentos';
 
-export default function RecomendacoesLista({ comprar, reduzir, manterN, novasN, municao = 0, reservaAporte = 0, sobra = 0, tol, assets, classes }) {
+export default function RecomendacoesLista({ comprar, reduzir, manterN, novasN, municao = 0, reservaAporte = 0, sobra = 0, tol, assets, classes, onPular }) {
   // vender abaixo do PM além da tolerância seria realizar prejuízo: essas ficam num grupo fechado
   const vendaveis = reduzir.filter((i) => !i.atencao);
   const aguardando = reduzir.filter((i) => i.atencao);
@@ -85,6 +85,9 @@ export default function RecomendacoesLista({ comprar, reduzir, manterN, novasN, 
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 13, color: i.tom === 'buy' ? 'var(--up)' : 'var(--down)' }}>
           {i.sugestaoRs >= 0 ? (municao > 0 || i.reserva ? 'comprar ' : 'faltam ') : 'reduzir '}{brl(Math.abs(i.sugestaoRs))}
         </div>
+        {onPular && i.acao === 'comprar' && (
+          <button type="button" className="rec-pular" onClick={(e) => { e.stopPropagation(); onPular(i.ticker); }}>pular este mês</button>
+        )}
         {!i.reserva && (i.acao === 'comprar' || i.acao === 'reduzir') && (
           i.precoUnit > 0 ? (
             <div style={{ fontSize: 11, marginTop: 2, color: i.umaCotaPassa ? 'var(--amber)' : 'var(--ink-faint)' }}>
