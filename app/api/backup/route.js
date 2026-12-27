@@ -67,6 +67,7 @@ const TABELAS = [
   'manual_holdings', 'cards', 'card_purchases', 'invoice_payments', 'installment_overrides',
   'portfolio_snapshots', 'cashbook', 'recurring_bills', 'goal_config',
   'corporate_events', 'darf_payments', 'manual_prices',
+  'planos_aporte', 'plano_itens',
 ];
 
 export async function GET() {

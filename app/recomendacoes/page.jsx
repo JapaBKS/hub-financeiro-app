@@ -202,7 +202,7 @@ export default async function Recomendacoes() {
       }
     }
 
-    itens.push({ ...u, held, pesoReal, gap, sugestaoRs, desconto: d, acao, tom, motivo, forca, nova, atencao, p, precoUnit, qtd, inteiro, umaCotaPassa, semCotacaoAuto, precoManual, precoVelho, origemPreco: resolvido.origem,
+    itens.push({ ...u, held, pesoReal, gap, sugestaoRs, desconto: d, acao, tom, motivo, forca, nova, atencao, p, precoUnit, qtd, inteiro, umaCotaPassa, semCotacaoAuto, precoManual, precoVelho, origemPreco: resolvido.origem, precoEm: resolvido.atualizadoEm,
       padraoPagamento: padraoDe[u.ticker] || null, aReceber: aReceberDe[u.ticker] || null });
   }
 
@@ -232,6 +232,15 @@ export default async function Recomendacoes() {
     .filter((h) => h.asset_classes?.fora_rateio && !(Number(h.asset_classes?.alvo_valor) > 0) && !emTransicao(h.asset_classes?.name))
     .map((h) => ({ id: h.id, label: h.label, amount: Number(h.amount) || 0 }));
 
+  // plano congelado: se as tabelas ainda não existem, a tela segue como antes
+  const { data: plano, error: erroPlano } = await sb.from('planos_aporte').select('*').is('encerrado_em', null).maybeSingle();
+  let planoItens = [];
+  if (plano) {
+    const { data, error } = await sb.from('plano_itens').select('*').eq('plano_id', plano.id).order('id');
+    if (error) throw new Error('Não foi possível carregar o plano.');
+    planoItens = data || [];
+  }
+
   return (
     <div className="wrap" style={{ maxWidth: 760 }}>
       <header className="topbar">
@@ -243,7 +252,8 @@ export default async function Recomendacoes() {
 
       <PassosInvestir faturasSal={faturasSal} saldos={saldosAInvestir}
         itens={itens} municao={municao} reserva={reserva} manterN={manter.length}
-        tol={TOL} assets={listaAssets || []} classes={listaClasses || []} />
+        tol={TOL} assets={listaAssets || []} classes={listaClasses || []}
+        plano={plano} planoItens={planoItens} planoPronto={!erroPlano} baseTotal={total} />
     </div>
   );
 }
