@@ -18,7 +18,10 @@ export default function AInvestir({ saldos, somar = 0, onTotal }) {
   }, [somar, manual, primeiro]);
   const total = saldos.reduce((t, s) => t + (numeroBR(valores[s.id]) || 0), 0);
   // avisa o total digitado (sem salvar) para o passo 3 refazer a divisão na hora
-  useEffect(() => { if (onTotal) onTotal(total); }, [total, onTotal]);
+  const chave = saldos.map((s) => `${s.id}:${numeroBR(valores[s.id]) || 0}`).join('|');
+  useEffect(() => {
+    if (onTotal) onTotal(total, saldos.map((s) => ({ id: s.id, antes: Number(s.amount), agora: numeroBR(valores[s.id]) || 0 })));
+  }, [chave, onTotal]); // eslint-disable-line react-hooks/exhaustive-deps
   const mudou = saldos.some((s) => Math.abs((numeroBR(valores[s.id]) || 0) - Number(s.amount)) > 0.004);
 
   async function salvar() {

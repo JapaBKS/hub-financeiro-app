@@ -96,6 +96,7 @@ export default function RecomendacoesLista({ comprar, reduzir, manterN, novasN, 
                 : i.inteiro
                   ? `≈ ${i.qtd} cota${i.qtd === 1 ? '' : 's'} a ${brl(i.precoUnit)}`
                   : `≈ ${i.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} un.`}
+              {i.precoEm && <span> · cotação de {new Date(i.precoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}</span>}
               {i.precoVelho && (
                 <span title="cotação desatualizada — confira o preço antes de executar" style={{ color: 'var(--amber)' }}> ⚠</span>
               )}

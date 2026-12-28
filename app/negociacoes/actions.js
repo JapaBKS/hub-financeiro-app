@@ -22,6 +22,7 @@ export async function apagarNegociacao(id) {
   revalidatePath('/negociacoes');
   revalidatePath('/carteira');
   revalidatePath('/impostos');
+  revalidatePath('/recomendacoes');
   
   return { ok: true };
 }

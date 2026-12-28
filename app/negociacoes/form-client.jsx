@@ -11,7 +11,8 @@ const inputStyle = {
 };
 const labelStyle = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-soft)', margin: '14px 0 6px' };
 
-export default function FormNegociacao({ assets, classes, preset }) {
+// `onSalvar` troca o destino do formulário (usado pelo plano de aporte); `fixo` trava ativo e tipo
+export default function FormNegociacao({ assets, classes, preset, onSalvar, fixo = false }) {
   const hoje = hojeISO();
   const [ticker, setTicker] = useState('');
   const [novoTicker, setNovoTicker] = useState('');
@@ -41,6 +42,12 @@ export default function FormNegociacao({ assets, classes, preset }) {
     e.preventDefault();
     setEstado('enviando');
     setMsg('');
+
+    if (onSalvar) {
+      const r = await onSalvar({ traded_at: tradedAt, quantity, price });
+      if (!r.ok) { setEstado('erro'); setMsg(r.erro); }
+      return;
+    }
     
     // Chamada direta à Server Action
     const res = await criarNegociacao({
@@ -66,9 +73,9 @@ export default function FormNegociacao({ assets, classes, preset }) {
   return (
     <form onSubmit={salvar} className="card" style={{ padding: '20px 22px' }}>
       <label style={labelStyle}>Ativo</label>
-      <select style={inputStyle} value={ticker} onChange={(e) => setTicker(e.target.value)} required>
+      <select style={inputStyle} value={ticker} disabled={fixo} onChange={(e) => setTicker(e.target.value)} required>
         <option value="">— selecione —</option>
-        <option value="__novo__">＋ Novo ativo</option>
+        {!fixo && <option value="__novo__">＋ Novo ativo</option>}
         {assets.map((a) => <option key={a.ticker} value={a.ticker}>{a.ticker}</option>)}
       </select>
 
@@ -92,7 +99,7 @@ export default function FormNegociacao({ assets, classes, preset }) {
       <label style={labelStyle}>Tipo</label>
       <div style={{ display: 'flex', gap: 8 }}>
         {['compra', 'venda'].map((s) => (
-          <button type="button" key={s} className="chip chip-grande" aria-pressed={side === s} onClick={() => setSide(s)} style={{ flex: 1 }}>{s === 'compra' ? 'Compra' : 'Venda'}</button>
+          <button type="button" key={s} className="chip chip-grande" aria-pressed={side === s} disabled={fixo} onClick={() => setSide(s)} style={{ flex: 1 }}>{s === 'compra' ? 'Compra' : 'Venda'}</button>
         ))}
       </div>
 
